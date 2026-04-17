@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Linting / typing
+.ruff_cache/
+.mypy_cache/
+
+# Environment
+.env
+
+# Database
+*.db
+*.db-wal
+*.db-shm
+data/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
