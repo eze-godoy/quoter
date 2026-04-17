@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Add Book — Quoter{% endblock %}
+{% block content %}
+<h1 class="text-2xl font-bold mb-6">Add Book</h1>
+
+<form x-data="bookForm()" @submit.prevent="submitBook()" class="space-y-4 max-w-lg">
+    <div>
+        <label class="block text-sm text-gray-400 mb-1">ISBN (optional — auto-fills other fields)</label>
+        <input type="text" x-model="isbn13" name="isbn13" placeholder="978..."
+               class="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-white focus:border-indigo-500 focus:outline-none">
+    </div>
+    <div>
+        <label class="block text-sm text-gray-400 mb-1">Title *</label>
+        <input type="text" x-model="title" name="title" required
+               class="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-white focus:border-indigo-500 focus:outline-none">
+    </div>
+    <div>
+        <label class="block text-sm text-gray-400 mb-1">Author *</label>
+        <input type="text" x-model="author" name="author" required
+               class="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-white focus:border-indigo-500 focus:outline-none">
+    </div>
+    <div class="grid grid-cols-2 gap-4">
+        <div>
+            <label class="block text-sm text-gray-400 mb-1">Year</label>
+            <input type="number" x-model="published_year" name="published_year"
+                   class="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-white focus:border-indigo-500 focus:outline-none">
+        </div>
+        <div>
+            <label class="block text-sm text-gray-400 mb-1">Language</label>
+            <input type="text" x-model="language" name="language" value="en"
+                   class="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-white focus:border-indigo-500 focus:outline-none">
+        </div>
+    </div>
+    <div>
+        <label class="block text-sm text-gray-400 mb-1">Cover URL</label>
+        <input type="url" x-model="cover_url" name="cover_url"
+               class="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-white focus:border-indigo-500 focus:outline-none">
+    </div>
+    <div>
+        <label class="block text-sm text-gray-400 mb-1">Description</label>
+        <textarea x-model="description" name="description" rows="3"
+                  class="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-white focus:border-indigo-500 focus:outline-none"></textarea>
+    </div>
+    <div class="flex gap-3">
+        <button type="submit"
+                class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded text-sm">
+            Save Book
+        </button>
+        <a href="/books" class="text-gray-400 hover:text-white px-4 py-2 text-sm">Cancel</a>
+    </div>
+    <p x-show="error" x-text="error" class="text-red-400 text-sm"></p>
+</form>
+
+<script>
+function bookForm() {
+    return {
+        isbn13: '', title: '', author: '', published_year: '',
+        language: 'en', cover_url: '', description: '', error: '',
+        async submitBook() {
+            this.error = '';
+            const body = { title: this.title, author: this.author };
+            if (this.isbn13) body.isbn13 = this.isbn13;
+            if (this.published_year) body.published_year = parseInt(this.published_year);
+            if (this.language) body.language = this.language;
+            if (this.cover_url) body.cover_url = this.cover_url;
+            if (this.description) body.description = this.description;
+            try {
+                const res = await fetch('/api/books', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body),
+                });
+                if (!res.ok) {
+                    const data = await res.json();
+                    this.error = data.detail || 'Error creating book';
+                    return;
+                }
+                const book = await res.json();
+                window.location.href = '/books/' + book.id;
+            } catch (e) {
+                this.error = 'Network error';
+            }
+        }
+    }
+}
+</script>
+{% endblock %}

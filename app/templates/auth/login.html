@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Login — Quoter{% endblock %}
+{% block content %}
+<div class="max-w-sm mx-auto mt-16">
+    <h1 class="text-2xl font-bold mb-6 text-center">Login</h1>
+    <form x-data="{ email: '', password: '', error: '' }" @submit.prevent="login()" class="space-y-4">
+        <div>
+            <input type="email" x-model="email" placeholder="Email" required
+                   class="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-white focus:border-indigo-500 focus:outline-none">
+        </div>
+        <div>
+            <input type="password" x-model="password" placeholder="Password" required
+                   class="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-white focus:border-indigo-500 focus:outline-none">
+        </div>
+        <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded">
+            Login
+        </button>
+        <p x-show="error" x-text="error" class="text-red-400 text-sm text-center"></p>
+        <p class="text-center text-sm text-gray-500">
+            No account? <a href="/register" class="text-indigo-400 hover:underline">Register</a>
+        </p>
+    </form>
+</div>
+<script>
+function login() {
+    return {
+        async login() {
+            this.error = '';
+            const body = new URLSearchParams({ username: this.email, password: this.password });
+            const res = await fetch('/auth/jwt/login', { method: 'POST', body });
+            if (res.ok || res.status === 204) {
+                window.location.href = '/';
+            } else {
+                this.error = 'Invalid email or password';
+            }
+        }
+    }
+}
+</script>
+{% endblock %}

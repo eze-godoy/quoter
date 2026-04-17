@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Quoter{% endblock %}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+        }
+    </script>
+    <style>
+        [x-cloak] { display: none !important; }
+    </style>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen">
+    <nav class="border-b border-gray-800 px-6 py-3 flex items-center justify-between">
+        <a href="/" class="text-xl font-bold text-white">Quoter</a>
+        <div class="flex items-center gap-4 text-sm">
+            {% if user %}
+            <a href="/books" class="text-gray-300 hover:text-white">Books</a>
+            <a href="/quotes" class="text-gray-300 hover:text-white">Quotes</a>
+            <span class="text-gray-500">{{ user.email }}</span>
+            {% endif %}
+        </div>
+    </nav>
+    <main class="max-w-4xl mx-auto px-6 py-8">
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>
