@@ -9,6 +9,10 @@ from app.auth.router import fastapi_users
 from app.auth.schemas import UserCreate, UserRead, UserUpdate
 from app.books.router import api_router as books_api_router
 from app.books.router import html_router as books_html_router
+from app.quotes.router import api_router as quotes_api_router
+from app.quotes.router import html_router as quotes_html_router
+from app.imports.router import api_router as imports_api_router
+from app.imports.router import html_router as imports_html_router
 from app.dependencies import current_optional_user
 
 app = FastAPI(title="Quoter", version="0.1.0")
@@ -35,6 +39,14 @@ app.include_router(
 # Books
 app.include_router(books_api_router)
 app.include_router(books_html_router)
+
+# Quotes
+app.include_router(quotes_api_router)
+app.include_router(quotes_html_router)
+
+# Imports
+app.include_router(imports_api_router)
+app.include_router(imports_html_router)
 
 
 @app.get("/health")

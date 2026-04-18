@@ -235,6 +235,135 @@ def _merge(primary: BookMeta | None, secondary: BookMeta | None) -> BookMeta | N
     return merged
 
 
+async def from_openlibrary_search(
+    title: str, author: str, client: httpx.AsyncClient
+) -> BookMeta | None:
+    """Search Open Library by title+author, fetch edition details for the best match."""
+    try:
+        resp = await client.get(
+            "https://openlibrary.org/search.json",
+            params={"title": title, "author": author, "limit": 1},
+            headers={"User-Agent": USER_AGENT},
+            timeout=OPENLIBRARY_TIMEOUT,
+        )
+        if resp.status_code != 200:
+            return None
+        data = resp.json()
+        docs = data.get("docs", [])
+        if not docs:
+            return None
+
+        doc = docs[0]
+        work_key = doc.get("key", "")  # e.g. "/works/OL123W"
+
+        # Cover from cover_i (search result field)
+        cover_url = None
+        cover_i = doc.get("cover_i")
+        if cover_i:
+            cover_url = f"https://covers.openlibrary.org/b/id/{cover_i}-L.jpg"
+
+        # Description from work endpoint
+        description = None
+        if work_key:
+            description = await _resolve_ol_description(work_key, client)
+
+        # ISBNs from search result
+        isbn_list = doc.get("isbn", [])
+        isbn13 = next((i for i in isbn_list if len(i) == 13), None)
+        isbn10 = next((i for i in isbn_list if len(i) == 10), None)
+
+        # Published year
+        published_year = doc.get("first_publish_year")
+
+        # Language
+        languages = doc.get("language", [])
+        lang_map = {"eng": "en", "spa": "es", "fre": "fr", "ger": "de", "por": "pt", "ita": "it"}
+        language = lang_map.get(languages[0], languages[0]) if languages else None
+
+        # Author
+        authors = doc.get("author_name", [])
+
+        # OL edition key
+        edition_keys = doc.get("edition_key", [])
+        ol_id = edition_keys[0] if edition_keys else None
+
+        return BookMeta(
+            title=doc.get("title"),
+            subtitle=doc.get("subtitle"),
+            author=authors[0] if authors else None,
+            isbn13=isbn13,
+            isbn10=isbn10,
+            published_year=published_year,
+            language=language,
+            page_count=doc.get("number_of_pages_median"),
+            cover_url=cover_url,
+            description=description,
+            open_library_id=ol_id,
+        )
+    except Exception:
+        logger.warning("Open Library search failed for '%s' by '%s'", title, author, exc_info=True)
+        return None
+
+
+async def from_google_books_search(
+    title: str, author: str, client: httpx.AsyncClient
+) -> BookMeta | None:
+    """Search Google Books by title+author, return metadata from the first result."""
+    try:
+        params: dict[str, str] = {"q": f"intitle:{title}+inauthor:{author}"}
+        if settings.google_books_api_key:
+            params["key"] = settings.google_books_api_key
+
+        resp = await client.get(
+            "https://www.googleapis.com/books/v1/volumes",
+            params=params,
+            timeout=GOOGLE_BOOKS_TIMEOUT,
+        )
+        if resp.status_code != 200:
+            return None
+        data = resp.json()
+        if data.get("totalItems", 0) == 0:
+            return None
+
+        vol = data["items"][0]["volumeInfo"]
+        google_id = data["items"][0].get("id")
+
+        cover_url = None
+        image_links = vol.get("imageLinks", {})
+        for size in ("large", "medium", "small", "thumbnail"):
+            if size in image_links:
+                cover_url = image_links[size].replace("&edge=curl", "").replace("zoom=1", "zoom=0")
+                break
+
+        published_year = _parse_year(vol.get("publishedDate", ""))
+
+        isbn13 = isbn10 = None
+        for ident in vol.get("industryIdentifiers", []):
+            if ident["type"] == "ISBN_13":
+                isbn13 = ident["identifier"]
+            elif ident["type"] == "ISBN_10":
+                isbn10 = ident["identifier"]
+
+        authors = vol.get("authors", [])
+
+        return BookMeta(
+            title=vol.get("title"),
+            subtitle=vol.get("subtitle"),
+            author=authors[0] if authors else None,
+            isbn13=isbn13,
+            isbn10=isbn10,
+            published_year=published_year,
+            language=vol.get("language"),
+            page_count=vol.get("pageCount"),
+            cover_url=cover_url,
+            description=vol.get("description"),
+            google_books_id=google_id,
+        )
+    except Exception:
+        logger.warning("Google Books search failed for '%s' by '%s'", title, author, exc_info=True)
+        return None
+
+
 async def enrich_book(isbn: str) -> BookMeta | None:
     """Look up a book by ISBN using Open Library (primary) + Google Books (fallback).
 
@@ -243,4 +372,15 @@ async def enrich_book(isbn: str) -> BookMeta | None:
     async with httpx.AsyncClient() as client:
         ol_result = await from_openlibrary(isbn, client)
         gb_result = await from_google_books(isbn, client)
+    return _merge(ol_result, gb_result)
+
+
+async def enrich_by_title_author(title: str, author: str) -> BookMeta | None:
+    """Look up a book by title+author using Open Library + Google Books.
+
+    Returns merged metadata, or None if both fail.
+    """
+    async with httpx.AsyncClient() as client:
+        ol_result = await from_openlibrary_search(title, author, client)
+        gb_result = await from_google_books_search(title, author, client)
     return _merge(ol_result, gb_result)

@@ -1,15 +1,22 @@
-from fastapi import APIRouter, Depends, Request
+import logging
+
+from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlmodel import select
 
 from pydantic import BaseModel
 
 from app.auth.models import User
 from app.books import service
 from app.books.enrich import BookMeta, enrich_book
+from app.books.models import Book, UserBook
 from app.books.schemas import BookCreate, BookRead, BookUpdate
 from app.dependencies import current_active_user, get_session
+from app.quotes import service as quote_service
+
+logger = logging.getLogger(__name__)
 
 api_router = APIRouter(prefix="/api/books", tags=["books"])
 html_router = APIRouter(prefix="/books", tags=["books-html"])
@@ -74,6 +81,42 @@ async def enrich(
     return {k: v for k, v in result.__dict__.items() if v is not None}
 
 
+async def _enrich_library(user_id: int) -> None:
+    """Background task: enrich all unenriched books for a user."""
+    from app.db import async_session
+
+    async with async_session() as session:
+        stmt = (
+            select(Book.id)
+            .join(UserBook, UserBook.book_id == Book.id)
+            .where(
+                UserBook.user_id == user_id,
+                Book.cover_url.is_(None),  # noqa: E711
+                Book.description.is_(None),  # noqa: E711
+            )
+        )
+        result = await session.execute(stmt)
+        book_ids = list(result.scalars().all())
+
+    if not book_ids:
+        logger.info("No unenriched books found for user %d", user_id)
+        return
+
+    logger.info("Enriching %d books for user %d", len(book_ids), user_id)
+    async with async_session() as session:
+        enriched = await service.enrich_books_by_title_author(session, book_ids)
+    logger.info("Library enrichment done: %d/%d books enriched", enriched, len(book_ids))
+
+
+@api_router.post("/enrich-library")
+async def enrich_library(
+    background_tasks: BackgroundTasks,
+    user: User = Depends(current_active_user),
+):
+    background_tasks.add_task(_enrich_library, user.id)
+    return {"detail": "Library enrichment started in the background"}
+
+
 @api_router.delete("/{book_id}", status_code=204)
 async def delete_book(
     book_id: int,
@@ -123,4 +166,5 @@ async def books_detail_page(
     session: AsyncSession = Depends(get_session),
 ):
     book = await service.get_book(session, book_id)
-    return templates.TemplateResponse(request, "books/detail.html", {"user": user, "book": book})
+    quotes = await quote_service.list_quotes(session, user.id, book_id=book_id)
+    return templates.TemplateResponse(request, "books/detail.html", {"user": user, "book": book, "quotes": quotes})

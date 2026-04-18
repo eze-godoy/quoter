@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Add Quote — Quoter{% endblock %}
+{% block content %}
+<h1 class="text-2xl font-bold mb-6">Add Quote</h1>
+
+<form x-data="quoteForm()" @submit.prevent="submitQuote()" class="space-y-4 max-w-lg">
+    <div>
+        <label class="block text-sm text-gray-400 mb-1">Book *</label>
+        <select x-model="book_id" required
+                class="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-white focus:border-indigo-500 focus:outline-none">
+            <option value="">Select a book...</option>
+            {% for book in books %}
+            <option value="{{ book.id }}" {{ 'selected' if book_id == book.id else '' }}>{{ book.title }} — {{ book.author }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div>
+        <label class="block text-sm text-gray-400 mb-1">Quote text *</label>
+        <textarea x-model="text" required rows="4"
+                  class="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-white focus:border-indigo-500 focus:outline-none"></textarea>
+    </div>
+    <div>
+        <label class="block text-sm text-gray-400 mb-1">Note</label>
+        <textarea x-model="note" rows="2"
+                  class="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-white focus:border-indigo-500 focus:outline-none"></textarea>
+    </div>
+    <div class="grid grid-cols-2 gap-4">
+        <div>
+            <label class="block text-sm text-gray-400 mb-1">Location</label>
+            <input type="text" x-model="location" placeholder="p. 42 or loc 1234"
+                   class="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-white focus:border-indigo-500 focus:outline-none">
+        </div>
+        <div>
+            <label class="block text-sm text-gray-400 mb-1">Chapter</label>
+            <input type="text" x-model="chapter_text"
+                   class="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-white focus:border-indigo-500 focus:outline-none">
+        </div>
+    </div>
+    <div class="flex gap-3">
+        <button type="submit"
+                class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded text-sm">
+            Save Quote
+        </button>
+        <a href="/quotes" class="text-gray-400 hover:text-white px-4 py-2 text-sm">Cancel</a>
+    </div>
+    <p x-show="error" x-text="error" class="text-red-400 text-sm"></p>
+</form>
+
+<script>
+function quoteForm() {
+    return {
+        book_id: '{{ book_id or "" }}', text: '', note: '', location: '',
+        chapter_text: '', error: '',
+
+        async submitQuote() {
+            this.error = '';
+            const body = {
+                book_id: parseInt(this.book_id),
+                text: this.text,
+            };
+            if (this.note) body.note = this.note;
+            if (this.location) body.location = this.location;
+            if (this.chapter_text) body.chapter_text = this.chapter_text;
+            try {
+                const res = await fetch('/api/quotes', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body),
+                });
+                if (!res.ok) {
+                    const data = await res.json();
+                    this.error = data.detail || 'Error creating quote';
+                    return;
+                }
+                window.location.href = '/quotes?book_id=' + this.book_id;
+            } catch (e) {
+                this.error = 'Network error';
+            }
+        }
+    }
+}
+</script>
+{% endblock %}

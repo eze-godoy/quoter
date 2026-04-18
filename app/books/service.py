@@ -158,6 +158,49 @@ async def update_book(
     return book
 
 
+async def enrich_books_by_title_author(
+    session: AsyncSession, book_ids: list[int]
+) -> int:
+    """Enrich books that have no cover or description using title+author search.
+
+    Returns the number of books enriched.
+    """
+    from app.books.enrich import enrich_by_title_author
+
+    enriched = 0
+    for book_id in book_ids:
+        book = await session.get(Book, book_id)
+        if not book:
+            continue
+        if book.cover_url and book.description:
+            continue
+
+        try:
+            meta = await enrich_by_title_author(book.title, book.author)
+            if not meta:
+                continue
+            enrichable = [
+                "subtitle", "isbn13", "isbn10", "published_year", "language",
+                "page_count", "cover_url", "description", "open_library_id",
+                "google_books_id",
+            ]
+            changed = False
+            for field in enrichable:
+                if not getattr(book, field, None):
+                    val = getattr(meta, field, None)
+                    if val is not None:
+                        setattr(book, field, val)
+                        changed = True
+            if changed:
+                session.add(book)
+                enriched += 1
+        except Exception:
+            logger.warning("Title+author enrichment failed for book %d", book_id, exc_info=True)
+
+    await session.commit()
+    return enriched
+
+
 async def remove_book(
     session: AsyncSession, book_id: int, user_id: int
 ) -> None:
