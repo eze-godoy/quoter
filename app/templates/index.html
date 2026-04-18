@@ -1,12 +1,27 @@
 {% extends "base.html" %}
 {% block title %}Quoter{% endblock %}
 {% block content %}
-<div class="text-center py-16">
-    <h1 class="text-3xl font-bold mb-4">Welcome to Quoter</h1>
-    <p class="text-gray-400 mb-8">Your personal quote library</p>
-    <div class="flex justify-center gap-4">
+<div class="py-12">
+    <div class="max-w-2xl mx-auto">
+        <div id="random-quote"
+             hx-get="/api/quotes/random-fragment"
+             hx-trigger="load"
+             hx-swap="innerHTML">
+            <p class="text-gray-500 text-sm text-center">Loading...</p>
+        </div>
+        <div class="mt-4 flex justify-center">
+            <button hx-get="/api/quotes/random-fragment"
+                    hx-target="#random-quote"
+                    hx-swap="innerHTML"
+                    class="text-sm text-gray-400 hover:text-white px-3 py-1 border border-gray-700 rounded hover:border-gray-500">
+                Next quote
+            </button>
+        </div>
+    </div>
+    <div class="flex justify-center gap-4 mt-12">
         <a href="/books" class="bg-indigo-600 hover:bg-indigo-500 text-white px-6 py-2 rounded">Books</a>
         <a href="/quotes" class="border border-gray-700 hover:border-gray-500 text-gray-300 px-6 py-2 rounded">Quotes</a>
+        <a href="/import" class="border border-gray-700 hover:border-gray-500 text-gray-300 px-6 py-2 rounded">Import</a>
     </div>
 </div>
 {% endblock %}

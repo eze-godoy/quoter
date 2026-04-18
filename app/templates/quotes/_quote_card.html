@@ -6,7 +6,7 @@
     <div class="mt-3 flex items-center justify-between text-xs text-gray-500">
         <span>{{ quote.location or '' }}</span>
         <a href="/quotes" class="hover:text-gray-300">
-            {{ quote.book_title if quote.book_title is defined else '' }}
+            {{ book_title if book_title is defined else '' }}
         </a>
     </div>
 </div>

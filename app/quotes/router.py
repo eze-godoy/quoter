@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -36,6 +36,58 @@ async def list_quotes(
     session: AsyncSession = Depends(get_session),
 ):
     return await service.list_quotes(session, user.id, book_id=book_id, q=q, limit=limit, offset=offset)
+
+
+def _wants_plain_text(request: Request, format: str | None) -> bool:
+    if format == "text":
+        return True
+    accept = request.headers.get("accept", "")
+    return "text/plain" in accept and "application/json" not in accept
+
+
+@api_router.get("/random")
+async def random_quote(
+    request: Request,
+    format: str | None = None,
+    book_id: int | None = None,
+    min_length: int | None = None,
+    max_length: int | None = None,
+    user: User = Depends(current_active_user),
+    session: AsyncSession = Depends(get_session),
+):
+    quote = await service.random_quote(
+        session, user.id, book_id=book_id, min_length=min_length, max_length=max_length,
+    )
+    if not quote:
+        if _wants_plain_text(request, format):
+            return PlainTextResponse("No quotes found.", status_code=404)
+        return {"detail": "No quotes found"}
+
+    if _wants_plain_text(request, format):
+        book = await book_service.get_book(session, quote.book_id)
+        text = f"{quote.text}\n    \u2014 {book.author}, {book.title}"
+        return PlainTextResponse(text)
+
+    return QuoteRead.model_validate(quote)
+
+
+@api_router.get("/random-fragment", response_class=HTMLResponse)
+async def random_quote_fragment(
+    request: Request,
+    book_id: int | None = None,
+    min_length: int | None = None,
+    max_length: int | None = None,
+    user: User = Depends(current_active_user),
+    session: AsyncSession = Depends(get_session),
+):
+    quote = await service.random_quote(
+        session, user.id, book_id=book_id, min_length=min_length, max_length=max_length,
+    )
+    if not quote:
+        return HTMLResponse('<p class="text-gray-500 text-sm">No quotes yet. <a href="/import" class="text-indigo-400 hover:underline">Import some</a>.</p>')
+    book = await book_service.get_book(session, quote.book_id)
+    book_title = f"{book.author} \u2014 {book.title}"
+    return templates.TemplateResponse(request, "quotes/_quote_card.html", {"quote": quote, "book_title": book_title})
 
 
 @api_router.get("/{quote_id}", response_model=QuoteRead)
