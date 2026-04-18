@@ -6,8 +6,13 @@
 <form x-data="bookForm()" @submit.prevent="submitBook()" class="space-y-4 max-w-lg">
     <div>
         <label class="block text-sm text-gray-400 mb-1">ISBN (optional — auto-fills other fields)</label>
-        <input type="text" x-model="isbn13" name="isbn13" placeholder="978..."
-               class="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-white focus:border-indigo-500 focus:outline-none">
+        <div class="flex gap-2">
+            <input type="text" x-model="isbn13" name="isbn13" placeholder="978..."
+                   @input.debounce.600ms="lookupIsbn()"
+                   class="flex-1 bg-gray-900 border border-gray-700 rounded px-3 py-2 text-white focus:border-indigo-500 focus:outline-none">
+            <span x-show="enriching" class="text-gray-500 text-sm self-center">Looking up...</span>
+            <span x-show="enriched" x-cloak class="text-green-500 text-sm self-center">Found</span>
+        </div>
     </div>
     <div>
         <label class="block text-sm text-gray-400 mb-1">Title *</label>
@@ -27,14 +32,17 @@
         </div>
         <div>
             <label class="block text-sm text-gray-400 mb-1">Language</label>
-            <input type="text" x-model="language" name="language" value="en"
+            <input type="text" x-model="language" name="language"
                    class="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-white focus:border-indigo-500 focus:outline-none">
         </div>
     </div>
     <div>
         <label class="block text-sm text-gray-400 mb-1">Cover URL</label>
-        <input type="url" x-model="cover_url" name="cover_url"
-               class="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-white focus:border-indigo-500 focus:outline-none">
+        <div class="flex gap-4">
+            <input type="url" x-model="cover_url" name="cover_url"
+                   class="flex-1 bg-gray-900 border border-gray-700 rounded px-3 py-2 text-white focus:border-indigo-500 focus:outline-none">
+            <img x-show="cover_url" :src="cover_url" alt="" class="w-12 h-16 object-cover rounded" x-cloak>
+        </div>
     </div>
     <div>
         <label class="block text-sm text-gray-400 mb-1">Description</label>
@@ -55,7 +63,37 @@
 function bookForm() {
     return {
         isbn13: '', title: '', author: '', published_year: '',
-        language: 'en', cover_url: '', description: '', error: '',
+        language: 'en', cover_url: '', description: '',
+        error: '', enriching: false, enriched: false,
+
+        async lookupIsbn() {
+            const isbn = this.isbn13.trim();
+            if (isbn.length < 10) { this.enriched = false; return; }
+            this.enriching = true;
+            this.enriched = false;
+            try {
+                const res = await fetch('/api/books/enrich', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ isbn }),
+                });
+                if (!res.ok) return;
+                const data = await res.json();
+                if (data.detail) return;
+                if (data.title && !this.title) this.title = data.title;
+                if (data.author && !this.author) this.author = data.author;
+                if (data.published_year && !this.published_year) this.published_year = data.published_year;
+                if (data.language) this.language = data.language;
+                if (data.cover_url && !this.cover_url) this.cover_url = data.cover_url;
+                if (data.description && !this.description) this.description = data.description;
+                this.enriched = true;
+            } catch (e) {
+                // Enrichment is best-effort
+            } finally {
+                this.enriching = false;
+            }
+        },
+
         async submitBook() {
             this.error = '';
             const body = { title: this.title, author: this.author };

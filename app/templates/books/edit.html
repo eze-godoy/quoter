@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}Edit {{ book.title }} — Quoter{% endblock %}
+{% block content %}
+<h1 class="text-2xl font-bold mb-6">Edit Book</h1>
+
+<form x-data="editForm()" @submit.prevent="submitEdit()" class="space-y-4 max-w-lg">
+    <div>
+        <label class="block text-sm text-gray-400 mb-1">Title *</label>
+        <input type="text" x-model="title" required
+               class="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-white focus:border-indigo-500 focus:outline-none">
+    </div>
+    <div>
+        <label class="block text-sm text-gray-400 mb-1">Author *</label>
+        <input type="text" x-model="author" required
+               class="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-white focus:border-indigo-500 focus:outline-none">
+    </div>
+    <div>
+        <label class="block text-sm text-gray-400 mb-1">Subtitle</label>
+        <input type="text" x-model="subtitle"
+               class="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-white focus:border-indigo-500 focus:outline-none">
+    </div>
+    <div class="grid grid-cols-2 gap-4">
+        <div>
+            <label class="block text-sm text-gray-400 mb-1">ISBN-13</label>
+            <input type="text" x-model="isbn13"
+                   class="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-white focus:border-indigo-500 focus:outline-none">
+        </div>
+        <div>
+            <label class="block text-sm text-gray-400 mb-1">ISBN-10</label>
+            <input type="text" x-model="isbn10"
+                   class="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-white focus:border-indigo-500 focus:outline-none">
+        </div>
+    </div>
+    <div class="grid grid-cols-2 gap-4">
+        <div>
+            <label class="block text-sm text-gray-400 mb-1">Year</label>
+            <input type="number" x-model="published_year"
+                   class="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-white focus:border-indigo-500 focus:outline-none">
+        </div>
+        <div>
+            <label class="block text-sm text-gray-400 mb-1">Language</label>
+            <input type="text" x-model="language"
+                   class="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-white focus:border-indigo-500 focus:outline-none">
+        </div>
+    </div>
+    <div>
+        <label class="block text-sm text-gray-400 mb-1">Page Count</label>
+        <input type="number" x-model="page_count"
+               class="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-white focus:border-indigo-500 focus:outline-none">
+    </div>
+    <div>
+        <label class="block text-sm text-gray-400 mb-1">Cover URL</label>
+        <div class="flex gap-4">
+            <input type="url" x-model="cover_url"
+                   class="flex-1 bg-gray-900 border border-gray-700 rounded px-3 py-2 text-white focus:border-indigo-500 focus:outline-none">
+            <img x-show="cover_url" :src="cover_url" alt="" class="w-12 h-16 object-cover rounded" x-cloak>
+        </div>
+    </div>
+    <div>
+        <label class="block text-sm text-gray-400 mb-1">Description</label>
+        <textarea x-model="description" rows="3"
+                  class="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-white focus:border-indigo-500 focus:outline-none"></textarea>
+    </div>
+    <div class="flex gap-3">
+        <button type="submit"
+                class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded text-sm">
+            Save Changes
+        </button>
+        <a href="/books/{{ book.id }}" class="text-gray-400 hover:text-white px-4 py-2 text-sm">Cancel</a>
+    </div>
+    <p x-show="error" x-text="error" class="text-red-400 text-sm"></p>
+</form>
+
+<script>
+function editForm() {
+    return {
+        title: '', author: '', subtitle: '', isbn13: '', isbn10: '',
+        published_year: '', language: '', page_count: '',
+        cover_url: '', description: '',
+        error: '',
+
+        async init() {
+            const res = await fetch('/api/books/{{ book.id }}');
+            if (!res.ok) { this.error = 'Failed to load book'; return; }
+            const data = await res.json();
+            this.title = data.title || '';
+            this.author = data.author || '';
+            this.subtitle = data.subtitle || '';
+            this.isbn13 = data.isbn13 || '';
+            this.isbn10 = data.isbn10 || '';
+            this.published_year = data.published_year || '';
+            this.language = data.language || '';
+            this.page_count = data.page_count || '';
+            this.cover_url = data.cover_url || '';
+            this.description = data.description || '';
+        },
+
+        async submitEdit() {
+            this.error = '';
+            const body = {};
+            if (this.title) body.title = this.title;
+            if (this.author) body.author = this.author;
+            body.subtitle = this.subtitle || null;
+            body.isbn13 = this.isbn13 || null;
+            body.isbn10 = this.isbn10 || null;
+            body.published_year = this.published_year ? parseInt(this.published_year) : null;
+            if (this.language) body.language = this.language;
+            body.page_count = this.page_count ? parseInt(this.page_count) : null;
+            body.cover_url = this.cover_url || null;
+            body.description = this.description || null;
+            try {
+                const res = await fetch('/api/books/{{ book.id }}', {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body),
+                });
+                if (!res.ok) {
+                    const data = await res.json();
+                    this.error = data.detail || 'Error updating book';
+                    return;
+                }
+                window.location.href = '/books/{{ book.id }}';
+            } catch (e) {
+                this.error = 'Network error';
+            }
+        }
+    }
+}
+</script>
+{% endblock %}

@@ -1,3 +1,4 @@
+import logging
 import re
 
 from fastapi import HTTPException
@@ -7,6 +8,8 @@ from sqlmodel import select
 from app.books.models import Book, UserBook
 from app.books.schemas import BookCreate, BookUpdate
 
+logger = logging.getLogger(__name__)
+
 
 def make_title_author_key(title: str, author: str) -> str:
     raw = f"{title}{author}".lower()
@@ -14,7 +17,7 @@ def make_title_author_key(title: str, author: str) -> str:
 
 
 async def create_book(
-    session: AsyncSession, data: BookCreate, user_id: int
+    session: AsyncSession, data: BookCreate, user_id: int, auto_enrich: bool = True
 ) -> Book:
     key = make_title_author_key(data.title, data.author)
 
@@ -30,21 +33,47 @@ async def create_book(
         existing = result.scalar_one_or_none()
 
     if existing:
-        # Ensure user_book link exists
         await _ensure_user_book(session, user_id, existing.id)
+        await session.commit()
         return existing
 
-    book = Book(
-        **data.model_dump(exclude_unset=True),
-        title_author_key=key,
-        created_by=user_id,
-    )
+    # Enrich from external APIs if ISBN provided
+    book_data = data.model_dump(exclude_unset=True)
+    if auto_enrich and data.isbn13:
+        book_data = await _enrich_book_data(book_data, data.isbn13)
+
+    # Recompute key in case enrichment changed title/author
+    key = make_title_author_key(book_data.get("title", data.title), book_data.get("author", data.author))
+
+    book = Book(**book_data, title_author_key=key, created_by=user_id)
     session.add(book)
     await session.flush()
     await _ensure_user_book(session, user_id, book.id)
     await session.commit()
     await session.refresh(book)
     return book
+
+
+async def _enrich_book_data(book_data: dict, isbn: str) -> dict:
+    """Fill missing book fields from external APIs. Never raises."""
+    try:
+        from app.books.enrich import enrich_book
+
+        meta = await enrich_book(isbn)
+        if meta:
+            enrichable = [
+                "title", "subtitle", "author", "isbn13", "isbn10",
+                "published_year", "language", "page_count", "cover_url",
+                "description", "open_library_id", "google_books_id",
+            ]
+            for field in enrichable:
+                if not book_data.get(field):
+                    val = getattr(meta, field, None)
+                    if val is not None:
+                        book_data[field] = val
+    except Exception:
+        logger.warning("Enrichment failed for ISBN %s", isbn, exc_info=True)
+    return book_data
 
 
 async def _ensure_user_book(
@@ -61,6 +90,21 @@ async def _ensure_user_book(
     ub = UserBook(user_id=user_id, book_id=book_id, source=source)
     session.add(ub)
     await session.flush()
+    return ub
+
+
+async def _require_user_book(
+    session: AsyncSession, user_id: int, book_id: int
+) -> UserBook:
+    """Return the UserBook link or raise 403 if the user doesn't have this book."""
+    result = await session.execute(
+        select(UserBook).where(
+            UserBook.user_id == user_id, UserBook.book_id == book_id
+        )
+    )
+    ub = result.scalar_one_or_none()
+    if not ub:
+        raise HTTPException(status_code=403, detail="Book not in your library")
     return ub
 
 
@@ -98,8 +142,7 @@ async def update_book(
     session: AsyncSession, book_id: int, data: BookUpdate, user_id: int
 ) -> Book:
     book = await get_book(session, book_id)
-    if book.created_by != user_id:
-        raise HTTPException(status_code=403, detail="Not your book")
+    await _require_user_book(session, user_id, book_id)
 
     update_data = data.model_dump(exclude_unset=True)
     for field, value in update_data.items():
@@ -115,11 +158,21 @@ async def update_book(
     return book
 
 
-async def delete_book(
+async def remove_book(
     session: AsyncSession, book_id: int, user_id: int
 ) -> None:
+    """Remove a book from the user's library. Deletes the book record only if no other users have it."""
     book = await get_book(session, book_id)
-    if book.created_by != user_id:
-        raise HTTPException(status_code=403, detail="Not your book")
-    await session.delete(book)
+    ub = await _require_user_book(session, user_id, book_id)
+
+    await session.delete(ub)
+    await session.flush()
+
+    # Delete the book itself only if no users remain linked
+    result = await session.execute(
+        select(UserBook).where(UserBook.book_id == book_id).limit(1)
+    )
+    if not result.scalar_one_or_none():
+        await session.delete(book)
+
     await session.commit()
