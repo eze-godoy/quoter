@@ -3,7 +3,7 @@
 {% block content %}
 <div class="max-w-sm mx-auto mt-16">
     <h1 class="text-2xl font-bold mb-6 text-center">Register</h1>
-    <form x-data="{ email: '', password: '', error: '' }" @submit.prevent="register()" class="space-y-4">
+    <form x-data="registerForm()" @submit.prevent="submit()" class="space-y-4">
         <div>
             <input type="email" x-model="email" placeholder="Email" required
                    class="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-white focus:border-indigo-500 focus:outline-none">
@@ -22,9 +22,10 @@
     </form>
 </div>
 <script>
-function register() {
+function registerForm() {
     return {
-        async register() {
+        email: '', password: '', error: '',
+        async submit() {
             this.error = '';
             const res = await fetch('/auth/register', {
                 method: 'POST',
@@ -32,7 +33,6 @@ function register() {
                 body: JSON.stringify({ email: this.email, password: this.password }),
             });
             if (res.ok) {
-                // Auto-login after registration
                 const body = new URLSearchParams({ username: this.email, password: this.password });
                 await fetch('/auth/jwt/login', { method: 'POST', body });
                 window.location.href = '/';

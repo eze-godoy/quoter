@@ -3,7 +3,7 @@
 {% block content %}
 <div class="max-w-sm mx-auto mt-16">
     <h1 class="text-2xl font-bold mb-6 text-center">Login</h1>
-    <form x-data="{ email: '', password: '', error: '' }" @submit.prevent="login()" class="space-y-4">
+    <form x-data="loginForm()" @submit.prevent="submit()" class="space-y-4">
         <div>
             <input type="email" x-model="email" placeholder="Email" required
                    class="w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-white focus:border-indigo-500 focus:outline-none">
@@ -22,9 +22,10 @@
     </form>
 </div>
 <script>
-function login() {
+function loginForm() {
     return {
-        async login() {
+        email: '', password: '', error: '',
+        async submit() {
             this.error = '';
             const body = new URLSearchParams({ username: this.email, password: this.password });
             const res = await fetch('/auth/jwt/login', { method: 'POST', body });
