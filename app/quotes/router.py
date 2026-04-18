@@ -1,12 +1,17 @@
+import textwrap
+
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlmodel import func, select
 
 from app.auth.models import User
 from app.books import service as book_service
+from app.books.models import Book
 from app.dependencies import current_active_user, get_session
 from app.quotes import service
+from app.quotes.models import Quote
 from app.quotes.schemas import QuoteCreate, QuoteRead, QuoteUpdate
 
 api_router = APIRouter(prefix="/api/quotes", tags=["quotes"])
@@ -36,6 +41,33 @@ async def list_quotes(
     session: AsyncSession = Depends(get_session),
 ):
     return await service.list_quotes(session, user.id, book_id=book_id, q=q, limit=limit, offset=offset)
+
+
+@api_router.get("/fortune", response_class=PlainTextResponse)
+async def fortune_export(
+    min_length: int = 40,
+    max_length: int = 600,
+    user: User = Depends(current_active_user),
+    session: AsyncSession = Depends(get_session),
+):
+    """Export all quotes as a fortune-compatible file."""
+    stmt = (
+        select(Quote.text, Book.author, Book.title)
+        .join(Book, Book.id == Quote.book_id)
+        .where(Quote.user_id == user.id)
+        .where(func.length(Quote.text) >= min_length)
+        .where(func.length(Quote.text) <= max_length)
+        .order_by(Quote.created_at)
+    )
+    result = await session.execute(stmt)
+    rows = result.all()
+    if not rows:
+        return PlainTextResponse("", status_code=404)
+    parts = []
+    for text, author, title in rows:
+        body = textwrap.fill(text, width=78)
+        parts.append(f"{body}\n\n    \u2014 {author}, {title}")
+    return PlainTextResponse("\n%\n".join(parts) + "\n")
 
 
 def _wants_plain_text(request: Request, format: str | None) -> bool:

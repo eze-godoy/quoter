@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.user.kindlequotes</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <!-- UPDATE: full path to your Python 3 -->
+        <string>/usr/bin/python3</string>
+        <!-- UPDATE: full path to build_quotes.py -->
+        <string>/Users/YOUR_USER/path/to/quoter/scripts/build_quotes.py</string>
+        <string>--url</string>
+        <!-- UPDATE: your Quoter server URL -->
+        <string>http://localhost:8000</string>
+        <string>--email</string>
+        <!-- UPDATE: your login email -->
+        <string>you@example.com</string>
+        <string>--password</string>
+        <!-- UPDATE: your login password -->
+        <string>YOUR_PASSWORD</string>
+        <string>--verbose</string>
+    </array>
+
+    <!-- Rebuild cache when Kindle clippings change (e.g. after Calibre sync) -->
+    <key>WatchPaths</key>
+    <array>
+        <!-- UPDATE: path to My Clippings.txt -->
+        <string>/Volumes/Kindle/documents/My Clippings.txt</string>
+    </array>
+
+    <key>StandardOutPath</key>
+    <string>/tmp/kindlequotes.log</string>
+
+    <key>StandardErrorPath</key>
+    <string>/tmp/kindlequotes.log</string>
+</dict>
+</plist>
