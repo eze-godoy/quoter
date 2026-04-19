@@ -13,3 +13,6 @@ data/
 tests/
 docs/
 .github/
+.claude/
+CLAUDE.md
+README.md
