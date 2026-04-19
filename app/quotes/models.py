@@ -27,9 +27,11 @@ class Quote(SQLModel, table=True):
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
     content_hash: str
+    source: str | None = None
     score: float = Field(default=1.0)
     shown_count: int = Field(default=0)
     last_shown_at: datetime | None = None
+    deleted_at: datetime | None = None
 
 
 class Tag(SQLModel, table=True):

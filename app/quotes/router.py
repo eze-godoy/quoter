@@ -55,6 +55,7 @@ async def fortune_export(
         select(Quote.text, Book.author, Book.title)
         .join(Book, Book.id == Quote.book_id)
         .where(Quote.user_id == user.id)
+        .where(Quote.deleted_at.is_(None))
         .where(func.length(Quote.text) >= min_length)
         .where(func.length(Quote.text) <= max_length)
         .order_by(Quote.created_at)

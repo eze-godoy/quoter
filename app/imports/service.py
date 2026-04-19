@@ -142,6 +142,7 @@ async def _upsert_quote(
         location=location,
         content_hash=entry.content_hash,
         highlighted_at=entry.highlighted_at,
+        source="kindle",
     )
     session.add(quote)
     await session.flush()

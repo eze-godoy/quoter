@@ -11,6 +11,7 @@ class QuoteCreate(BaseModel):
     chapter_text: str | None = None
     color: str | None = None
     highlighted_at: datetime | None = None
+    source: str | None = None
 
 
 class QuoteRead(BaseModel):
@@ -29,9 +30,11 @@ class QuoteRead(BaseModel):
     created_at: datetime
     updated_at: datetime
     content_hash: str
+    source: str | None = None
     score: float
     shown_count: int
     last_shown_at: datetime | None = None
+    deleted_at: datetime | None = None
 
 
 class QuoteUpdate(BaseModel):

@@ -20,12 +20,13 @@ async def create_quote(
 ) -> Quote:
     content_hash = make_content_hash(data.text, data.location)
 
-    # Check for existing quote (dedup)
+    # Check for existing quote (dedup) — only among live quotes
     result = await session.execute(
         select(Quote).where(
             Quote.user_id == user_id,
             Quote.book_id == data.book_id,
             Quote.content_hash == content_hash,
+            Quote.deleted_at.is_(None),
         )
     )
     existing = result.scalar_one_or_none()
@@ -35,7 +36,8 @@ async def create_quote(
     quote = Quote(
         user_id=user_id,
         content_hash=content_hash,
-        **data.model_dump(exclude_unset=True),
+        source=data.source or "manual",
+        **data.model_dump(exclude_unset=True, exclude={"source"}),
     )
     session.add(quote)
     await session.commit()
@@ -45,7 +47,7 @@ async def create_quote(
 
 async def get_quote(session: AsyncSession, quote_id: int, user_id: int) -> Quote:
     quote = await session.get(Quote, quote_id)
-    if not quote or quote.user_id != user_id:
+    if not quote or quote.user_id != user_id or quote.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Quote not found")
     return quote
 
@@ -58,7 +60,7 @@ async def list_quotes(
     limit: int = 50,
     offset: int = 0,
 ) -> list[Quote]:
-    stmt = select(Quote).where(Quote.user_id == user_id)
+    stmt = select(Quote).where(Quote.user_id == user_id, Quote.deleted_at.is_(None))
     if book_id:
         stmt = stmt.where(Quote.book_id == book_id)
     if q:
@@ -92,7 +94,8 @@ async def delete_quote(
     session: AsyncSession, quote_id: int, user_id: int
 ) -> None:
     quote = await get_quote(session, quote_id, user_id)
-    await session.delete(quote)
+    quote.deleted_at = datetime.utcnow()
+    session.add(quote)
     await session.commit()
 
 
@@ -103,7 +106,7 @@ async def random_quote(
     min_length: int | None = None,
     max_length: int | None = None,
 ) -> Quote | None:
-    stmt = select(Quote).where(Quote.user_id == user_id)
+    stmt = select(Quote).where(Quote.user_id == user_id, Quote.deleted_at.is_(None))
     if book_id:
         stmt = stmt.where(Quote.book_id == book_id)
     if min_length:
