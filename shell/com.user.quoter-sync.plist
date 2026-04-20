@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
     <key>Label</key>
-    <string>com.user.kindlequotes</string>
+    <string>com.user.quoter-sync</string>
 
     <key>ProgramArguments</key>
     <array>
@@ -23,17 +23,19 @@
         <string>--verbose</string>
     </array>
 
-    <!-- Rebuild cache when Kindle clippings change (e.g. after Calibre sync) -->
-    <key>WatchPaths</key>
-    <array>
-        <!-- UPDATE: path to My Clippings.txt -->
-        <string>/Volumes/Kindle/documents/My Clippings.txt</string>
-    </array>
+    <!-- Rebuild cache daily at 8am -->
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Hour</key>
+        <integer>8</integer>
+        <key>Minute</key>
+        <integer>0</integer>
+    </dict>
 
     <key>StandardOutPath</key>
-    <string>/tmp/kindlequotes.log</string>
+    <string>/tmp/quoter-sync.log</string>
 
     <key>StandardErrorPath</key>
-    <string>/tmp/kindlequotes.log</string>
+    <string>/tmp/quoter-sync.log</string>
 </dict>
 </plist>
