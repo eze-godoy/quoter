@@ -5,8 +5,8 @@
     {% endif %}
     <div class="mt-3 flex items-center justify-between text-xs text-gray-500">
         <span>{{ quote.location or '' }}</span>
-        <a href="/quotes" class="hover:text-gray-300">
-            {{ book_title if book_title is defined else '' }}
-        </a>
+        <span class="hover:text-gray-300">
+            {% if book_author is defined %}{{ book_author }} — {{ book_title }}{% endif %}
+        </span>
     </div>
 </div>

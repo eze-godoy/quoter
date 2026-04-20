@@ -107,6 +107,7 @@ async def random_quote(
 @api_router.get("/random-fragment", response_class=HTMLResponse)
 async def random_quote_fragment(
     request: Request,
+    variant: str | None = None,
     book_id: int | None = None,
     min_length: int | None = None,
     max_length: int | None = None,
@@ -119,8 +120,10 @@ async def random_quote_fragment(
     if not quote:
         return HTMLResponse('<p class="text-gray-500 text-sm">No quotes yet. <a href="/import" class="text-indigo-400 hover:underline">Import some</a>.</p>')
     book = await book_service.get_book(session, quote.book_id)
-    book_title = f"{book.author} \u2014 {book.title}"
-    return templates.TemplateResponse(request, "quotes/_quote_card.html", {"quote": quote, "book_title": book_title})
+    template = "quotes/_quote_hero.html" if variant == "hero" else "quotes/_quote_card.html"
+    return templates.TemplateResponse(
+        request, template, {"quote": quote, "book_author": book.author, "book_title": book.title},
+    )
 
 
 @api_router.get("/{quote_id}", response_model=QuoteRead)
@@ -158,14 +161,14 @@ async def delete_quote(
 async def quotes_list_page(
     request: Request,
     book_id: int | None = None,
+    q: str | None = None,
     user: User = Depends(current_active_user),
     session: AsyncSession = Depends(get_session),
 ):
-    quotes = await service.list_quotes(session, user.id, book_id=book_id)
+    quotes = await service.list_quotes(session, user.id, book_id=book_id, q=q)
     books = await book_service.list_books(session, user.id)
-    return templates.TemplateResponse(
-        request, "quotes/list.html", {"user": user, "quotes": quotes, "books": books, "book_id": book_id}
-    )
+    ctx = {"user": user, "quotes": quotes, "books": books, "book_id": book_id, "q": q}
+    return templates.TemplateResponse(request, "quotes/list.html", ctx)
 
 
 @html_router.get("/new", response_class=HTMLResponse)

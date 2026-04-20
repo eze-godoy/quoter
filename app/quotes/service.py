@@ -64,7 +64,8 @@ async def list_quotes(
     if book_id:
         stmt = stmt.where(Quote.book_id == book_id)
     if q:
-        stmt = stmt.where(Quote.text.ilike(f"%{q}%"))
+        pattern = f"%{q}%"
+        stmt = stmt.where(Quote.text.ilike(pattern) | Quote.note.ilike(pattern))
     stmt = stmt.order_by(Quote.created_at.desc()).offset(offset).limit(limit)
     result = await session.execute(stmt)
     return list(result.scalars().all())

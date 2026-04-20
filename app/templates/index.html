@@ -1,27 +1,28 @@
 {% extends "base.html" %}
 {% block title %}Quoter{% endblock %}
 {% block content %}
-<div class="py-12">
-    <div class="max-w-2xl mx-auto">
+<div class="py-16 flex flex-col items-center min-h-[60vh] justify-center">
+    <div class="max-w-2xl w-full">
         <div id="random-quote"
-             hx-get="/api/quotes/random-fragment"
-             hx-trigger="load"
-             hx-swap="innerHTML">
-            <p class="text-gray-500 text-sm text-center">Loading...</p>
+             hx-get="/api/quotes/random-fragment?variant=hero"
+             hx-trigger="load, keyup[key=='j'] from:body"
+             hx-swap="innerHTML transition:true">
+            <p class="text-gray-500 text-center">Loading...</p>
         </div>
-        <div class="mt-4 flex justify-center">
-            <button hx-get="/api/quotes/random-fragment"
+        <div class="mt-6 flex justify-center">
+            <button hx-get="/api/quotes/random-fragment?variant=hero"
                     hx-target="#random-quote"
-                    hx-swap="innerHTML"
-                    class="text-sm text-gray-400 hover:text-white px-3 py-1 border border-gray-700 rounded hover:border-gray-500">
+                    hx-swap="innerHTML transition:true"
+                    class="text-sm text-gray-500 hover:text-gray-300 px-3 py-1 border border-gray-800 rounded hover:border-gray-600 transition"
+                    title="Next quote (j)">
                 Next quote
             </button>
         </div>
     </div>
-    <div class="flex justify-center gap-4 mt-12">
-        <a href="/books" class="bg-indigo-600 hover:bg-indigo-500 text-white px-6 py-2 rounded">Books</a>
-        <a href="/quotes" class="border border-gray-700 hover:border-gray-500 text-gray-300 px-6 py-2 rounded">Quotes</a>
-        <a href="/import" class="border border-gray-700 hover:border-gray-500 text-gray-300 px-6 py-2 rounded">Import</a>
+    <div class="flex justify-center gap-4 mt-16">
+        <a href="/books" class="bg-indigo-600 hover:bg-indigo-500 text-white px-6 py-2 rounded text-sm">Books</a>
+        <a href="/quotes" class="border border-gray-700 hover:border-gray-500 text-gray-300 px-6 py-2 rounded text-sm">Quotes</a>
+        <a href="/import" class="border border-gray-700 hover:border-gray-500 text-gray-300 px-6 py-2 rounded text-sm">Import</a>
     </div>
 </div>
 {% endblock %}
